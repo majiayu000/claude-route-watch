@@ -1,5 +1,7 @@
 # Claude Route Watch
 
+> **Stack note:** Focused specifically on Claude routing checks and opt-in IP reputation diagnostics; not a general LLM proxy (see [litellm-rs](https://github.com/majiayu000/litellm-rs) for routing).
+
 [![CI](https://github.com/majiayu000/claude-route-watch/actions/workflows/ci.yml/badge.svg)](https://github.com/majiayu000/claude-route-watch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
