@@ -310,7 +310,16 @@ class DesktopAPI:
 
 
 def main():
-    import webview
+    try:
+        import webview
+    except ModuleNotFoundError as error:
+        if error.name != 'webview':
+            raise
+        raise SystemExit(
+            "The macOS app requires pywebview. From the project checkout, run "
+            "python3 -m pip install '.[desktop]' in this environment. "
+            "The claude-route-watch CLI does not need the desktop extra."
+        ) from None
     state = DesktopState()
     api = DesktopAPI(state)
     if getattr(sys, 'frozen', False):

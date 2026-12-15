@@ -42,19 +42,23 @@ def width(line):
 
 def fit(line, limit):
     """Clip a styled line to limit cells, marking the cut with an ellipsis."""
-    out, used = [], 0
-    for text, style in line:
-        if used + cw(text) <= limit:
-            out.append((text, style))
-            used += cw(text)
-            continue
-        cut = ''
-        for char in text:
-            if used + cw(cut + char) > limit - 1:
-                break
-            cut += char
-        out.append((cut + '…', style))
-        break
+    if limit <= 0:
+        return []
+    parts = list(line)
+    if width(parts) <= limit:
+        return parts
+
+    # Reserve one cell across the entire line, even when a style boundary
+    # happens to fall exactly at the right edge.
+    remaining = limit - 1
+    out = []
+    for text, style in parts:
+        for index, char in enumerate(text):
+            remaining -= cw(char)
+            if remaining < 0:
+                out.append((text[:index] + '…', style))
+                return out
+        out.append((text, style))
     return out
 
 
