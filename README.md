@@ -73,6 +73,15 @@ python3 -m venv .venv
 .venv/bin/claude-route-watch --expect 'YOUR FINAL PROXY NODE' --watch --notify
 ```
 
+The base installation is enough for the CLI. To launch the native macOS app
+from this checkout, install the optional desktop dependencies in the same
+environment first (the downloaded app above is already self-contained):
+
+```sh
+.venv/bin/python -m pip install '.[desktop]'
+.venv/bin/claude-route-watch-app
+```
+
 No PyPI release is available yet. Alternatively, run `python3 claude_route_watch.py --expect 'YOUR FINAL PROXY NODE'` without installing.
 
 For flag-based routing checks, `--expect` is required. Without arguments, the interactive menu opens instead. Use the actual **final node name**, not an outer group like `AI`. No node/group names are assumed. To stop, press Ctrl-C; nothing installs a daemon or starts on login.

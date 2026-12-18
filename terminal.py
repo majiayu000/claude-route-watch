@@ -122,14 +122,17 @@ def print_ip_details(report):
             label = {'ok': '已完成', 'partial': '部分字段缺失', 'skipped': '未配置，未检测',
                      'rate_limited': '已限流', 'error': '查询失败', 'unknown': '未知'}.get(state, state)
             print('  ' + display(source['provider']) + '：' + display(label))
+            if source.get('missing_fields'):
+                print('    缺失字段：' + '、'.join(display(field) for field in source['missing_fields']))
             geo, network = source.get('geo', {}), source.get('network', {})
             location = ' / '.join(str(x) for x in (geo.get('country_name') or geo.get('country_code'),
                                                    geo.get('region'), geo.get('city')) if x)
             if location:
                 print('    地区：' + display(location))
-            owner = network.get('asn_organization') or network.get('company') or network.get('asn_label')
-            if owner:
-                print('    网络：' + display(owner))
+            labels = (network.get(key) for key in ('asn_organization', 'company', 'asn_label', 'isp', 'organization'))
+            owners = dict.fromkeys(display(label) for label in labels if label)
+            if owners:
+                print('    网络：' + ' · '.join(owners))
             if network.get('asn') is not None:
                 print('    ASN：AS' + display(network['asn']))
             for key, title in (('datacenter', '机房'), ('vpn', 'VPN'), ('proxy', '代理'),

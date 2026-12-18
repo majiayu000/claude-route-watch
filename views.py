@@ -138,6 +138,11 @@ def grade_line(item):
     return kv('等级', [seg(grade + ' · ' + rating['label'], tone), seg('  取最强一家，不平均', 'dim')])
 
 
+def source_mark(status):
+    # Only a complete source gets a green check, even while other sources run.
+    return {'ok': ('✓', 'ok'), 'skipped': ('○', 'dim'), 'error': ('✗', 'bad')}.get(status, ('!', 'warn'))
+
+
 def steps_done(report, item):
     line = []
     if report.get('kind') != 'machine_ip':
@@ -150,8 +155,7 @@ def steps_done(report, item):
     elif probe.get('status') == 'observed':
         line += [('✓', 'ok'), (' 回显  ', '')]
     for source in (item or {}).get('providers', []):
-        mark = {'skipped': ('○', 'dim'), 'error': ('✗', 'bad'), 'rate_limited': ('!', 'warn')}.get(
-            source['status'], ('✓', 'ok'))
+        mark = source_mark(source['status'])
         line += [mark, seg(' ' + source['provider'] + '  ', 'dim' if source['status'] == 'skipped' else '')]
     return line
 
@@ -237,7 +241,9 @@ def baseline_row(report):
     if state == 'changed':
         return kv('基准', [seg(', '.join(baseline or []), 'badb'), seg(' → 已变', 'badb')])
     if baseline:
-        return kv('基准', '本次出口，之后以它为准', 'dim')
+        if state == 'observed':
+            return kv('基准', '本次出口，之后以它为准', 'dim')
+        return kv('基准', '保留原基准，本次未比较', 'dim')
     return None
 
 
@@ -339,8 +345,7 @@ def progress_view(kind, expected=None):
         for provider in DOCS:
             state_name = sources.get(provider, 'queued')
             label, tone = STATE.get(state_name, (state_name, 'warn'))
-            mark = {'queued': ('·', 'dim'), 'running': (spin, 'acc'), 'skipped': ('○', 'dim'),
-                    'error': ('✗', 'bad')}.get(state_name, ('✓', 'ok'))
+            mark = {'queued': ('·', 'dim'), 'running': (spin, 'acc')}.get(state_name, source_mark(state_name))
             steps += [mark, (' ' + provider + '  ', 'dim' if state_name in ('queued', 'skipped') else '')]
             rows.append([col(provider, 13, 'dim' if state_name in ('queued', 'skipped') else 'b'), col(label, 10, tone)])
         waiting = [kv('IP', [(spin + ' 等待回显…', 'acc')])] if not sources else [kv('IP', '已拿到，正在查来源', 'dim')]
