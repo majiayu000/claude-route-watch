@@ -202,9 +202,16 @@ def route_rows(report):
     expected = report.get('expected', '未选择')
     endpoints = report.get('observed_endpoints') or []
     state = exit_state(report)
+    count = report.get('observed_connections')
     rows = [kv('预期', expected)]
     if not endpoints:
-        rows.append(kv('实际', '没看到 Claude 连接', 'warn'))
+        if count is None:
+            actual = '未读取到连接数据'
+        elif count == 0:
+            actual = '没看到 Claude 连接'
+        else:
+            actual = '有连接，线路未确认'
+        rows.append(kv('实际', actual, 'warn'))
     elif endpoints == [expected]:
         rows.append(kv('实际', [seg(expected), (' ✓', 'ok')]))
     elif any(name.upper() == 'DIRECT' for name in endpoints):
@@ -217,9 +224,9 @@ def route_rows(report):
             state, '换了节点；出口没查，无法判断'), 'dim' if state == 'matches' else 'warn'))
     issues = [item for item in report.get('issues', []) if item not in report.get('node_changes', [])
               and not item.startswith('Exit IP changed')]
-    count = report.get('observed_connections', 0)
-    rows.append(kv('连接', f'Claude {count} 条' + (f' · 异常 {len(issues)} 项' if issues else ''),
-                   'warn' if issues else ''))
+    count_text = 'Claude 连接数未知' if count is None else f'Claude {count} 条'
+    rows.append(kv('连接', count_text + (f' · 异常 {len(issues)} 项' if issues else ''),
+                   'warn' if issues or count is None else ''))
     tun = (report.get('components') or {}).get('tun_coverage')
     if tun is not None:
         rows.append(kv('TUN', [seg('已覆盖', 'ok') if tun else seg('未开启，部分流量看不到', 'warn')]))
@@ -251,8 +258,9 @@ def route_verdict(report, rep, item):
     if state == 'changed':
         return 'bad', '出口变了', ', '.join(report['exit']['baseline_ips']) + ' → ' + current
     if report.get('score') is None:
-        why = '没看到 Claude 连接，先发一次请求' if not report.get('observed_connections') and \
-            not report.get('issues') else '读不到 Clash 或连接记录不完整'
+        why = ('没看到 Claude 连接，先发一次请求'
+               if report.get('observed_connections') == 0 and not report.get('issues')
+               else '读不到 Clash 或连接记录不完整')
         return 'warn', '证据不足', why
     if moved and state == 'unconfirmed':
         return 'warn', '节点不同', f'出口 {current}，请确认是不是你要的' if current else '没有基准可比'
