@@ -46,16 +46,24 @@ def place(providers):
 
 
 def kind(providers):
-    marks, seen = [], False
+    marks, negatives, missing = [], [], []
     for key, title in (('datacenter', '机房'), ('vpn', 'VPN'), ('proxy', '代理'), ('tor', 'Tor')):
-        values = {source['provider']: source.get('flags', {}).get(key) for source in providers}
-        seen = seen or any(value is not None for value in values.values())
-        hits = [name for name, value in values.items() if value is True]
+        values = [(source['provider'], source.get('flags', {}).get(key)) for source in providers]
+        hits = [name for name, value in values if value is True]
         if hits:
             marks.append(title + '（' + '、'.join(hits) + '）')
-    if marks:
-        return [seg(' · '.join(marks), 'warn')]
-    return [seg('未标机房 / VPN / 代理' if seen else '未知（字段缺失）', 'dim')]
+        elif any(value is False for _, value in values):
+            negatives.append(title)
+        else:
+            missing.append(title)
+    if not marks and not negatives:
+        return [kv('类型', '未知（字段缺失）', 'dim')]
+    parts = [kv('类型', ' · '.join(marks), 'warn')] if marks else []
+    if negatives:
+        parts.append(kv('' if parts else '类型', '未标：' + ' / '.join(negatives), 'dim'))
+    if missing:
+        parts.append(kv('', '缺字段：' + ' / '.join(missing), 'dim'))
+    return parts
 
 
 def identity_rows(report, item):
@@ -67,7 +75,7 @@ def identity_rows(report, item):
     providers = item['providers']
     network = first(providers, 'network', 'asn_label', 'asn_organization', 'company', 'isp')
     rows = [kv('IP', item['ip'], 'b'), kv('地区', place(providers)), kv('网络', network or '未知'),
-            kv('类型', kind(providers))]
+            *kind(providers)]
     if report.get('kind') == 'machine_ip':
         rows.append(kv('采样', '直连回显 1 次', 'dim'))
     elif probe.get('samples'):
