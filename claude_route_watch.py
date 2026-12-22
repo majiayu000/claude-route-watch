@@ -335,7 +335,7 @@ def _main(argv=None, report_output=None):
                     notify('Claude network observation', '; '.join(notices)[:600] if notices else
                            ('Incomplete evidence: inspect terminal report' if unknown else 'Observation recovered'))
                 except (OSError, subprocess.TimeoutExpired, RuntimeError):
-                    print('Notification delivery failed; see terminal report.', flush=True)
+                    print('Notification delivery failed; see terminal report.', file=sys.stderr, flush=True)
             last = fingerprint
             last_notice = notice
         if not args.watch or (args.duration and time.monotonic() - started >= args.duration):

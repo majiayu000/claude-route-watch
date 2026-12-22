@@ -101,7 +101,7 @@ def keys_line(keys):
 
 def layout(view, columns):
     """Return styled lines for a view at the given terminal width."""
-    size = WIDE if columns >= WIDE else max(30, columns)
+    size = min(WIDE, columns) if columns > 0 else 30
     wide = size == WIDE
     verdict, tone = view['verdict']
     title = [(' ' + verdict + ' ', tone), seg('  ' + view['why'], 'b')]
@@ -126,6 +126,10 @@ def layout(view, columns):
         lines.append(fit([seg(view['note'], 'dim')], size))
     if view.get('keys'):
         lines.append(fit(keys_line(view['keys']), size))
+    # Region counts logical lines. A wrapped border or title breaks redraws
+    # when the pane is narrower than even the fixed box decorations.
+    if size < 30:
+        return [fit(row, size) for row in lines]
     return lines
 
 
@@ -202,20 +206,27 @@ class Live:
     def __enter__(self):
         if not self.region.live:
             return self
-        sys.stdout.write('\033[?25l')
-        with self.lock:
-            self._draw()
-        self.thread = threading.Thread(target=self._tick, daemon=True)
-        self.thread.start()
+        try:
+            sys.stdout.write('\033[?25l')
+            with self.lock:
+                self._draw()
+            self.thread = threading.Thread(target=self._tick, daemon=True)
+            self.thread.start()
+        except BaseException:
+            # A failed __enter__ never gets the context manager's __exit__.
+            self.__exit__(*sys.exc_info())
+            raise
         return self
 
     def __exit__(self, *exc):
-        self.stopped.set()
-        if self.thread:
-            self.thread.join()
-        with self.lock:
-            self.region.clear()
-        if self.region.live:
-            sys.stdout.write('\033[?25h')
-            sys.stdout.flush()
+        try:
+            self.stopped.set()
+            if self.thread is not None and self.thread.ident is not None:
+                self.thread.join()
+            with self.lock:
+                self.region.clear()
+        finally:
+            if self.region.live:
+                sys.stdout.write('\033[?25h')
+                sys.stdout.flush()
         return False
