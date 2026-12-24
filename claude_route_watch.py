@@ -319,7 +319,9 @@ def _main(argv=None, report_output=None):
                 report['status'] = 'warning'
         issues = report['issues']
         rep = report.get('reputation', {})
-        fingerprint = (report['status'], report['score'], tuple(issues), json.dumps(rep, sort_keys=True))
+        # Emit changes in measured evidence as well as verdicts; time is added only
+        # after comparison. Canonical serialization suppresses identical snapshots.
+        fingerprint = json.dumps(report, sort_keys=True)
         if fingerprint != last:
             report['time'] = time.strftime('%Y-%m-%d %H:%M:%S%z')
             if report_output is None:
