@@ -45,21 +45,21 @@ def fit(line, limit):
     if limit <= 0:
         return []
     parts = list(line)
-    if width(parts) <= limit:
-        return parts
-
-    # Reserve one cell across the entire line, even when a style boundary
-    # happens to fall exactly at the right edge.
-    remaining = limit - 1
-    out = []
-    for text, style in parts:
+    # Track the first character that would consume the ellipsis cell.
+    # Keep scanning only until overflow is proven, so an exact fit remains
+    # unchanged and long labels need not be measured beyond the visible area.
+    used = 0
+    cut = None
+    for part_index, (text, style) in enumerate(parts):
         for index, char in enumerate(text):
-            remaining -= cw(char)
-            if remaining < 0:
-                out.append((text[:index] + '…', style))
-                return out
-        out.append((text, style))
-    return out
+            used += 0 if unicodedata.combining(char) else 2 if unicodedata.east_asian_width(char) in 'WF' else 1
+            if used >= limit and cut is None:
+                cut = (part_index, index)
+            if used > limit:
+                part_index, index = cut
+                text, style = parts[part_index]
+                return parts[:part_index] + [(text[:index] + '…', style)]
+    return parts
 
 
 def pad(line, size):
