@@ -245,11 +245,13 @@ def route_check(config_path=None, socket_path=None, watch=False):
     selected = choose('预期节点编号：', labels)
     if selected is None:
         return 0
-    args = ['--expect', nodes[selected]]
+    # Bind each literal value to its flag: a selected node or relative path
+    # may itself begin with '-', which argparse would mistake for an option.
+    args = ['--expect=' + nodes[selected]]
     if config_path:
-        args += ['--config', config_path]
+        args += ['--config=' + config_path]
     if socket_path:
-        args += ['--socket', socket_path]
+        args += ['--socket=' + socket_path]
     port = config.get('mixed-port') or config.get('port')
     if isinstance(port, int) and not isinstance(port, bool) and 0 < port < 65536:
         print('可通过发现的本地代理查询出口和 IP 信誉；这会连接 ipify 与已配置的信誉服务。')
