@@ -113,6 +113,50 @@ class TerminalMenu(unittest.TestCase):
         self.assertEqual(result.exception.code, 0)
         ip.assert_not_called()
 
+    def test_interactive_menu_preserves_selected_node_and_literal_paths(self):
+        from claude_route_watch import analyze
+
+        cases = [
+            ('--east', None, None),
+            ('-west with spaces', None, None),
+            ('normal', '-config.yaml', '-controller.sock'),
+            ('--watch', '-config.yaml', '-controller.sock'),
+            ('普通 节点', 'config.yaml', 'controller.sock'),
+        ]
+        for node, config_path, socket_path in cases:
+            with self.subTest(node=node, config=config_path, socket=socket_path):
+                def runtime(endpoint, config, socket):
+                    self.assertEqual((config, socket), (config_path, socket_path))
+                    if endpoint == '/configs':
+                        return {'tun': {'enable': True}}
+                    if endpoint == '/proxies':
+                        return {'proxies': {node: {'type': 'Vless'}}}
+                    if endpoint == '/connections':
+                        return {'connections': [{'metadata': {'host': 'api.anthropic.com'},
+                                                 'chains': [node]}]}
+                    self.fail(f'unexpected synthetic endpoint: {endpoint}')
+
+                argv = ['--menu']
+                if config_path:
+                    argv.append('--config=' + config_path)
+                if socket_path:
+                    argv.append('--socket=' + socket_path)
+                with patch('sys.stdin.isatty', return_value=True), \
+                        patch('builtins.input', side_effect=['2', '1', '', '0']), \
+                        patch('claude_route_watch.request', side_effect=runtime) as request, \
+                        patch('claude_route_watch.analyze', wraps=analyze) as analyzed, \
+                        patch('terminal.panels.show') as show, \
+                        patch('terminal.check_ip') as ip, \
+                        patch('claude_route_watch.collect_reputation') as reputation, \
+                        contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(main(argv), 0)
+                self.assertEqual(analyzed.call_args.args[2], node)
+                self.assertEqual([call.args[0] for call in request.call_args_list],
+                                 ['/configs', '/proxies', '/connections', '/configs', '/connections'])
+                show.assert_called_once()
+                ip.assert_not_called()
+                reputation.assert_not_called()
+
     def test_current_node_is_not_automatically_the_expected_node(self):
         def runtime(endpoint, *args):
             if endpoint == '/configs':
@@ -126,7 +170,7 @@ class TerminalMenu(unittest.TestCase):
                 patch('builtins.input', side_effect=['1', 'n', '']), patch('claude_route_watch.main') as run, \
                 contextlib.redirect_stdout(io.StringIO()):
             route_check()
-        self.assertEqual(run.call_args.args[0], ['--expect', 'A expected'])
+        self.assertEqual(run.call_args.args[0], ['--expect=A expected'])
 
     def test_port_is_discovered_but_reputation_needs_user_choice(self):
         def runtime(endpoint, *args):
@@ -139,7 +183,7 @@ class TerminalMenu(unittest.TestCase):
                 patch('builtins.input', side_effect=['1', 'y']), patch('claude_route_watch.main') as run, \
                 contextlib.redirect_stdout(io.StringIO()):
             route_check('/config', '/sock', watch=True)
-        self.assertEqual(run.call_args.args[0], ['--expect', 'Node', '--config', '/config', '--socket', '/sock',
+        self.assertEqual(run.call_args.args[0], ['--expect=Node', '--config=/config', '--socket=/sock',
                                                '--reputation', '--proxy', 'http://127.0.0.1:17890', '--watch'])
 
     def test_missing_controller_is_actionable_without_raw_error(self):
